@@ -217,6 +217,61 @@
 
     .reset:hover { background: #292d37; }
 
+.bottom-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.bottom-controls .reset {
+  margin-top: 0;
+}
+
+.bottom-controls button {
+  height: 38px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.help-container {
+  position: relative;
+  display: inline-block;
+}
+
+.help-button {
+  background: transparent;
+  color: #aeb2bc;
+  border: 1px solid #555b68;
+  padding: 9px 15px;
+  border-radius: 7px;
+  cursor: default;
+}
+
+.help-tooltip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  width: 380px;
+  max-width: 85vw;
+  padding: 16px;
+  background: #292d37;
+  border: 1px solid #555b68;
+  border-radius: 8px;
+  color: #eeeeef;
+  font-size: 13px;
+  line-height: 1.5;
+  z-index: 10;
+}
+
+.help-container:hover .help-tooltip,
+.help-container:focus-within .help-tooltip {
+  display: block;
+}
+
     @media (max-width: 550px) {
       .memory-grid {
   grid-template-columns: repeat(8, minmax(75px, 1fr));
@@ -261,7 +316,38 @@
     <div class="legend" id="populationLegend"></div>
   </section>
 
+  <div class="bottom-controls">
   <button class="reset" id="resetButton">Reset Simulation</button>
+
+  <div class="help-container">
+    <button class="help-button" type="button">
+      How does this work?
+    </button>
+
+    <div class="help-tooltip">
+      <strong>Frontier Memory Simulator</strong> is a sector exploration
+      simulation that demonstrates how the Frontier's enemy population
+      adapts based on the biomes the player visits.
+
+      <br><br>
+
+      The player travels between five biomes, choosing between two
+      randomly generated destinations each time. Whenever they leave
+      a sector, its elemental type is recorded in an eight-slot memory
+      system. When all slots are filled, the oldest entry that differs
+      from the incoming element is removed.
+
+      <br><br>
+
+      The enemy population distribution then updates based on the
+      stored memories. Each non-Fusion element gains 10% population
+      per matching memory slot, while Fusion makes up the remaining
+      population. The simulation includes a visual memory grid,
+      color-coded population chart, current sector display, and reset
+      function.
+    </div>
+  </div>
+</div>
 </main>
 
 <script>
