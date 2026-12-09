@@ -1,0 +1,569 @@
+
+---
+---
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frontier Memory Simulator</title>
+  <style>
+	.navigation-panel {
+  --current-biome-color: #3a86ff;
+  background: color-mix(
+    in srgb,
+    var(--current-biome-color) 16%,
+    #20232b
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--current-biome-color) 45%,
+    #383c47
+  );
+  transition: background .3s, border-color .3s;
+}
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 32px 18px;
+      background: #15171d;
+      color: #eeeeef;
+      font-family: Arial, sans-serif;
+    }
+
+    main { max-width: 950px; margin: auto; }
+
+    h1 { margin-bottom: 6px; }
+    .subtitle { color: #9296a1; margin-bottom: 30px; }
+
+    .panel {
+      background: #20232b;
+      border: 1px solid #383c47;
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 20px;
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 18px;
+    }
+
+    .current-sector {
+      font-size: 26px;
+      font-weight: bold;
+      margin-top: 8px;
+    }
+
+    .muted { color: #9296a1; font-size: 13px; }
+
+    .destinations {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin: 18px 0;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .destination {
+      padding: 25px 12px;
+      background: #292d37;
+      color: white;
+      border: 2px solid #414550;
+      border-radius: 9px;
+      font-size: 19px;
+      font-weight: bold;
+      transition: .15s;
+    }
+
+    .destination:hover { border-color: #858b99; }
+
+    .destination.selected {
+      border-color: #d6a34f;
+      background: #39332a;
+    }
+
+    .travel-button {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 8px;
+      background: #d6a34f;
+      color: #171717;
+      font-weight: bold;
+      font-size: 16px;
+    }
+
+    .travel-button:disabled {
+      background: #414550;
+      color: #9296a1;
+      cursor: not-allowed;
+    }
+
+.memory-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.memory-slot {
+  background: #292d37;
+  border: 1px solid #414550;
+  border-radius: 8px;
+  padding: 10px;
+  min-height: 145px;
+  display: flex;
+  flex-direction: column;
+}
+
+    .slot-number {
+      color: #858b99;
+      font-size: 11px;
+      margin-bottom: 10px;
+    }
+
+.slot-element {
+  font-weight: bold;
+  font-size: 13px;
+  min-height: 32px;
+}
+
+.memory-color-block {
+  display: block;
+  width: 100%;
+  height: 65px;
+  min-height: 65px;
+  margin-top: 10px;
+  border-radius: 5px;
+  background: #292d37;
+  border: 2px solid #414550;
+  flex-shrink: 0;
+}
+
+    .empty { color: #646977; }
+
+    .newest {
+      border-color: #d6a34f;
+      background: #39332a;
+    }
+
+    .memory-info {
+      color: #b4b7c0;
+      font-size: 13px;
+      margin-top: 16px;
+      line-height: 1.5;
+    }
+
+    .population-bar {
+      display: flex;
+      height: 25px;
+      overflow: hidden;
+      border-radius: 6px;
+      background: #292d37;
+      margin: 20px 0;
+    }
+
+    .population-segment { transition: width .3s; }
+
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 13px;
+    }
+
+    .legend-item {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+
+    .legend-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .message {
+      padding: 13px;
+      background: #292d37;
+      border-radius: 7px;
+      color: #c3c6ce;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-top: 16px;
+    }
+
+    .reset {
+      background: transparent;
+      color: #aeb2bc;
+      border: 1px solid #555b68;
+      padding: 9px 15px;
+      border-radius: 7px;
+      margin-top: 12px;
+    }
+
+    .reset:hover { background: #292d37; }
+
+    @media (max-width: 550px) {
+      .memory-grid {
+  grid-template-columns: repeat(8, minmax(75px, 1fr));
+  overflow-x: auto;
+}
+      .legend { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+<main>
+  <h1>Frontier Memory Simulator</h1>
+  <p class="subtitle">Explore sectors and watch the Frontier's enemy population adapt.</p>
+
+<section class="panel navigation-panel" id="navigationPanel">
+  <div class="section-title">Sector Navigation</div>
+<div class="muted" id="sectorNumber">SECTOR #1</div>
+<div class="current-sector" id="currentSector">The Frontier</div>
+
+    <p class="muted" style="margin-top:25px">Choose your next destination:</p>
+    <div class="destinations" id="destinations"></div>
+
+    <button class="travel-button" id="travelButton" disabled>
+      Select a destination
+    </button>
+  </section>
+
+  <section class="panel">
+    <div class="section-title">Biome Memory</div>
+    <div class="muted" id="slotCount">0 / 8 slots</div>
+    <div class="memory-grid" id="memoryGrid" style="margin-top:15px"></div>
+    <div class="message" id="memoryMessage">
+      No sectors completed yet.
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="section-title">Frontier Enemy Population</div>
+    <div class="muted">Maximum enemy population distribution</div>
+    <div class="population-bar" id="populationBar"></div>
+    <div class="legend" id="populationLegend"></div>
+  </section>
+
+  <button class="reset" id="resetButton">Reset Simulation</button>
+</main>
+
+<script>
+  const ELEMENTS = ["Fusion", "Crimson", "Plasma", "Void", "Nebula"];
+
+const BIOMES = [
+  "The Frontier",
+  "Void Hollow",
+  "Crimson Wastes",
+  "Plasma Veil",
+  "Nebula Fields"
+];
+
+const BIOME_ELEMENTS = {
+  "The Frontier": "Fusion",
+  "Void Hollow": "Void",
+  "Crimson Wastes": "Crimson",
+  "Plasma Veil": "Plasma",
+  "Nebula Fields": "Nebula"
+};
+
+  const COLORS = {
+    Fusion: "#3a86ff",
+    Crimson: "#e63946",
+    Plasma: "#70e000",
+    Void: "#9b5de5",
+    Nebula: "#f15bb5"
+  };
+
+  const MAX_SLOTS = 8;
+
+  let memory = [];
+  let currentSector = "The Frontier";
+let currentSectorNumber = 1;
+  let choices = [];
+  let selectedDestination = null;
+  let lastChange = null;
+
+  const $ = id => document.getElementById(id);
+
+function generateChoices() {
+  const available = BIOMES.filter(biome => biome !== currentSector);
+  const shuffled = [...available].sort(() => Math.random() - 0.5);
+
+  choices = shuffled.slice(0, 2);
+  selectedDestination = null;
+  renderChoices();
+}
+
+function renderChoices() {
+  const container = $("destinations");
+  container.innerHTML = "";
+
+  choices.forEach(biome => {
+    const button = document.createElement("button");
+    const element = BIOME_ELEMENTS[biome];
+    const color = COLORS[element];
+
+    button.className = "destination";
+    button.textContent = biome;
+
+    button.style.background =
+      `color-mix(in srgb, ${color} 22%, #292d37)`;
+    button.style.borderColor = color;
+
+    if (selectedDestination === biome) {
+      button.classList.add("selected");
+      button.style.background =
+        `color-mix(in srgb, ${color} 45%, #292d37)`;
+      button.style.borderColor = color;
+    }
+
+    button.addEventListener("click", () => {
+      selectedDestination = biome;
+      renderChoices();
+    });
+
+    container.appendChild(button);
+  });
+
+  const travelButton = $("travelButton");
+
+  travelButton.disabled = !selectedDestination;
+  travelButton.textContent = selectedDestination
+    ? `Travel to ${selectedDestination}`
+    : "Select a destination";
+
+  if (selectedDestination) {
+    const color = COLORS[BIOME_ELEMENTS[selectedDestination]];
+    travelButton.style.background =
+      `color-mix(in srgb, ${color} 75%, #20232b)`;
+    travelButton.style.color = "white";
+  } else {
+    travelButton.style.background = "";
+    travelButton.style.color = "";
+  }
+}
+
+  // Complete the current sector and travel.
+  function travelToSector() {
+    if (!selectedDestination) return;
+
+    // Record the sector being left.
+const completedElement = BIOME_ELEMENTS[currentSector];
+
+    completeSector(completedElement);
+
+    // Arrive at the new sector.
+currentSector = selectedDestination;
+currentSectorNumber++;
+
+generateChoices();
+render();
+  }
+
+  // Update the 8-slot memory.
+  function completeSector(element) {
+    let removed = null;
+
+    if (memory.length === MAX_SLOTS) {
+      // Find the oldest entry that differs from the incoming element.
+      let removeIndex = memory.findIndex(
+        remembered => remembered !== element
+      );
+
+      // If all entries match, remove the oldest entry.
+      if (removeIndex === -1) removeIndex = 0;
+
+      [removed] = memory.splice(removeIndex, 1);
+    }
+
+    memory.push(element);
+    lastChange = { added: element, removed };
+
+    render();
+  }
+
+  // Calculate enemy population percentages.
+  function getPopulation() {
+    const counts = Object.fromEntries(
+      ELEMENTS.map(element => [element, 0])
+    );
+
+    memory.forEach(element => counts[element]++);
+
+    const population = {};
+
+    for (const element of ELEMENTS) {
+      if (element === "Fusion") {
+        population[element] =
+          100 - (
+            counts.Crimson +
+            counts.Plasma +
+            counts.Void +
+            counts.Nebula
+          ) * 10;
+      } else {
+        population[element] = counts[element] * 10;
+      }
+    }
+
+    return population;
+  }
+
+  // Render memory slots.
+  function renderMemory() {
+    const grid = $("memoryGrid");
+    grid.innerHTML = "";
+
+    for (let i = 0; i < MAX_SLOTS; i++) {
+      const element = memory[i];
+      const slot = document.createElement("div");
+
+      slot.className = "memory-slot";
+
+      if (!element) {
+        slot.classList.add("empty");
+      }
+
+      if (element && i === memory.length - 1) {
+        slot.classList.add("newest");
+      }
+
+      const number = document.createElement("div");
+      number.className = "slot-number";
+      number.textContent = `SLOT ${i + 1}`;
+
+      const name = document.createElement("div");
+      name.className = "slot-element";
+
+if (element) {
+  name.textContent = element;
+  name.style.color = COLORS[element];
+} else {
+  name.textContent = "Empty";
+}
+
+const colorBlock = document.createElement("div");
+colorBlock.className = "memory-color-block";
+
+if (element) {
+  colorBlock.style.background = COLORS[element];
+  colorBlock.style.borderColor = COLORS[element];
+}
+
+slot.append(number, name, colorBlock);
+grid.appendChild(slot);
+    }
+
+    $("slotCount").textContent = `${memory.length} / 8 slots`;
+
+    if (!lastChange) {
+      $("memoryMessage").textContent = "No sectors completed yet.";
+    } else if (lastChange.removed) {
+      $("memoryMessage").textContent =
+        `${lastChange.removed} was removed. ` +
+        `${lastChange.added} was added as the newest entry.`;
+    } else {
+      $("memoryMessage").textContent =
+        `${lastChange.added} was added as the newest entry.`;
+    }
+  }
+
+  // Render population bar and percentages.
+  function renderPopulation() {
+    const population = getPopulation();
+    const bar = $("populationBar");
+    const legend = $("populationLegend");
+
+    bar.innerHTML = "";
+    legend.innerHTML = "";
+
+    ELEMENTS.forEach(element => {
+      const percent = population[element];
+
+      if (percent > 0) {
+        const segment = document.createElement("div");
+        segment.className = "population-segment";
+        segment.style.width = `${percent}%`;
+        segment.style.background = COLORS[element];
+        segment.title = `${element}: ${percent}%`;
+        bar.appendChild(segment);
+      }
+
+      const item = document.createElement("div");
+      item.className = "legend-item";
+
+      const label = document.createElement("div");
+      label.className = "legend-label";
+
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      dot.style.background = COLORS[element];
+
+      label.append(dot, document.createTextNode(element));
+
+      const value = document.createElement("strong");
+      value.textContent = `${percent}%`;
+
+      item.append(label, value);
+      legend.appendChild(item);
+    });
+  }
+function updateNavigationPanel() {
+  const element = BIOME_ELEMENTS[currentSector];
+  const color = COLORS[element];
+
+  $("currentSector").textContent = currentSector;
+  $("sectorNumber").textContent = `SECTOR #${currentSectorNumber}`;
+
+  const panel = $("navigationPanel");
+
+  panel.style.background =
+    `color-mix(in srgb, ${color} 16%, #20232b)`;
+
+  panel.style.borderColor =
+    `color-mix(in srgb, ${color} 45%, #383c47)`;
+}
+function render() {
+  updateNavigationPanel();
+  renderMemory();
+  renderPopulation();
+}
+
+  $("travelButton").addEventListener("click", travelToSector);
+
+  $("resetButton").addEventListener("click", () => {
+    memory = [];
+    currentSector = "The Frontier";
+currentSectorNumber = 1;
+    selectedDestination = null;
+    lastChange = null;
+
+    $("currentSector").textContent = currentSector;
+
+    render();
+    generateChoices();
+  });
+
+  // Start simulation.
+  render();
+  generateChoices();
+</script>
+</body>
+</html>
